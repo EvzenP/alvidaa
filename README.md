@@ -2,16 +2,16 @@
 
 ![alvidaa native launcher, live on a Hisense VIDAA TV — minimal dark-glass redesign with Nordic Fjord backdrop, studio device art, and clock, captured from the TV itself](docs/img/launcher-home.png)
 
-**[Docs site](https://carteakey.github.io/alvidaa/)** · **[Latest release (`v3.3`)](https://github.com/carteakey/alvidaa/releases/tag/v3.3)** · **[Tested models (<!-- COUNT:BUILDS -->43<!-- /COUNT:BUILDS --> builds / <!-- COUNT:GUIDES -->42<!-- /COUNT:GUIDES --> guides)](#tested-models)** · **[Security & disclosure](SECURITY.md)** · **[Publication policy](docs/DISCLOSURE.md)**
+**[Docs site](https://carteakey.github.io/alvidaa/)** · **[Latest release (`v4.0`)](https://github.com/carteakey/alvidaa/releases/tag/v4.0)** · **[Tested models (<!-- COUNT:BUILDS -->43<!-- /COUNT:BUILDS --> builds / <!-- COUNT:GUIDES -->42<!-- /COUNT:GUIDES --> guides)](#tested-models)** · **[Security & disclosure](SECURITY.md)** · **[Publication policy](docs/DISCLOSURE.md)**
 
 Every Hisense **VIDAA** TV boots to sponsored tiles and recommendations — **alvidaa gives you the screen back** with a clock, live HDMI inputs, and your real apps. LAN-local, own-TV-only, and reversible (for VIDAA sets, not Android/Google TV).
 
 Two projects in one repo:
 
-1. **A clean home screen (no root required)** — replaces the home screen only over a LAN bridge (or natively inside the vendor home engine on rooted sets). Netflix, YouTube, 4K/HDR, Live TV, and Settings keep using the TV's licensed Widevine/PlayReady stack untouched. *(Does not filter in-app ads; network telemetry blocking is a separate router/DNS step.)*
+1. **A clean home screen (no root required)** — replaces the home screen over a LAN bridge on stock TVs (or natively via the standalone DirectFB C++ launcher on rooted sets). Netflix, YouTube, 4K/HDR, Live TV, and Settings keep using the TV's licensed Widevine/PlayReady stack untouched. *(Does not filter in-app ads; network telemetry blocking is a separate router/DNS step.)*
 2. **Root research for 2024+ VIDAA** — the first publicly documented root paths for modern VIDAA firmware across MediaTek and Novatek boards. No hardware mods, no flashed system partitions, verified boot stays locked and green.
 
-Built with — and designed for — AI coding sessions (no AI agent is needed to *use* it): point your agent at [AGENTS.md](AGENTS.md); the prompt ladder that worked is in [HACK-YOUR-OWN.md](docs/project/HACK-YOUR-OWN.md).
+No AI agent is needed to *use* alvidaa, though it was built with AI coding sessions: point an agent at [AGENTS.md](AGENTS.md), or read the prompt ladder in [HACK-YOUR-OWN.md](docs/project/HACK-YOUR-OWN.md).
 
 ---
 
@@ -21,7 +21,7 @@ Built with — and designed for — AI coding sessions (no AI agent is needed to
 | --- | --- |
 | **check your TV safely (100% read-only)** | Serve `launcher/` (`python3 -m http.server 8765`) and open `http://<pc-ip>:8765/fingerprint-full.html` in the TV browser — zero writes, zero pairing |
 | **replace your home screen** — no root (Lane 1) or rooted (Lane 4) | [Getting started](#getting-started) |
-| **root the TV** | [docs/models/](docs/models/) — match your model *and* firmware string, then read [SECURITY.md](SECURITY.md) |
+| **root your TV** | [docs/models/](docs/models/) — match your model *and* firmware string, then read [SECURITY.md](SECURITY.md) |
 | **see what works on which TV** | [Tested models](#tested-models) and [EXPLOITS.md](docs/research/EXPLOITS.md) |
 | **contribute a report** | [TESTED-MODELS.md](docs/research/TESTED-MODELS.md) — PR (docs + JSON only), not issue |
 | **understand what's published and why** | [SECURITY.md](SECURITY.md) and [DISCLOSURE.md](docs/DISCLOSURE.md) |
@@ -153,15 +153,15 @@ Newer `09.09` / `09.60` / `09.62` builds use different paths (such as `basic/fet
 
 | Path | What lives there |
 | --- | --- |
-| `launcher/`, `server/`, `bridge/` | No-root web launcher (Lane 1), Python MQTT server, and optional on-TV Go loopback daemon (`bridge/`, retired as launcher) |
-| `tools/launcher-host/` | Lane 3 native Home compatibility fallback (`native-alvidaa`, `Free My TV`, `deskbox-home`, rollback & verification) |
-| `tools/homebrew/` | [VIDAA Homebrew Channel](tools/homebrew/README.md) — hash-verified, reversible app tiles, native binaries & daemons (`homebrew.py` + `catalog.json`), unifying with Lane 4 `app.json` & `sdl2-vidaa` |
-| `backends/directfb-launcher/` | Lane 4 (flagship rooted backend) standalone C++/GLES3 DirectFB launcher, C++ supervisor, `app.json` sideloading, and offline software-TV emulator |
+| `launcher/`, `server/`, `bridge/` | No-root web launcher (Lane 1), Python MQTT server, and optional on-TV Go loopback daemon (`bridge/`) |
+| `backends/directfb-launcher/` | Lane 4 (rooted flagship) standalone C++/GLES3 launcher, supervisor, `app.json` sideloading, and software-TV emulator |
+| `tools/launcher-host/` | Lane 3 native Home fallback (`native-alvidaa`, `Free My TV`, `deskbox-home`, rollback & verification) |
+| `tools/homebrew/` | [VIDAA Homebrew Channel](tools/homebrew/README.md) — hash-verified app tiles, binaries & daemons (`homebrew.py`), unifying with Lane 4 `app.json` & `sdl2-vidaa` |
 | `docs/models/<Model>/<FW>/` | **<!-- COUNT:GUIDES -->42<!-- /COUNT:GUIDES --> model- and firmware-specific guides**, evidence, and modding notes |
 | `docs/research/` | `inventory.json`, `exploits.json`, [TESTED-MODELS.md](docs/research/TESTED-MODELS.md), [EXPLOITS.md](docs/research/EXPLOITS.md), and the patched-firmware playbook |
 | `docs/launcher/` | Deployment guides, lane architecture ([LANES.md](docs/launcher/LANES.md)), and Android launcher comparisons |
 | `docs/project/` | [STORY.md](docs/project/STORY.md) and the AI prompt ladder ([HACK-YOUR-OWN.md](docs/project/HACK-YOUR-OWN.md)) |
-| [docs/README.md](docs/README.md) · [AGENTS.md](AGENTS.md) · [TODO.md](TODO.md) | Full docs index, AI session briefing, and open roadmap |
+| [docs/README.md](docs/README.md), [AGENTS.md](AGENTS.md), [TODO.md](TODO.md) | Full docs index, AI session briefing, and open roadmap |
 
 ---
 
