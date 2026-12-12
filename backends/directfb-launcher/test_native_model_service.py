@@ -327,6 +327,83 @@ int main(){
             self.assertEqual(payload['id'], 'AirPlayBridge')
             self.assertEqual(json.loads(payload['param'])['sessionid'], 'BRIDGE-77.1')
 
+    def test_notify_ui_ready(self):
+        ui_ready_hooks = r'''
+static int ui_started_type=1,ui_finished_type=1;
+static int ui_started_val=0,ui_finished_val=0;
+static int ui_set_status=0;
+static unsigned ui_set_calls=0;
+static int ui_ready_type(void*,const std::string& key){
+ if(key=="kilby.sl2.i32.system.gui.loop.started")return ui_started_type;
+ if(key=="kilby.sl2.i32.system.gui.loop.finished")return ui_finished_type;
+ return key.find("action.source.switch")!=std::string::npos?5:key.find("str.source")!=std::string::npos?2:1;
+}
+static int ui_ready_integer(void* access){
+ const auto& key=static_cast<Access*>(access)->key;
+ if(key=="kilby.sl2.i32.system.gui.loop.started")return ui_started_val;
+ if(key=="kilby.sl2.i32.system.gui.loop.finished")return ui_finished_val;
+ return 1;
+}
+static int ui_ready_set_integer(void* access,int value){
+ const auto& key=static_cast<Access*>(access)->key;
+ ++ui_set_calls;
+ if(ui_set_status!=0)return ui_set_status;
+ if(key=="kilby.sl2.i32.system.gui.loop.started"){assert(value==1);ui_started_val=value;return 0;}
+ if(key=="kilby.sl2.i32.system.gui.loop.finished"){assert(value==1);ui_finished_val=value;return 0;}
+ assert(false);
+ return -1;
+}
+extern "C" void* fake_open'''
+        ui_ready_main = r'''
+int main(){
+ int sink=open("/dev/null",O_WRONLY);assert(sink>=0);assert(dup2(sink,3)==3);if(sink!=3)close(sink);
+ {
+  NativeModelService api(nullptr,"");assert(api.healthy());assert(connections==3);
+  int changed=-1;
+  // 1. Both 0 -> writes both (bitmask 3), disconnects cleanly.
+  assert(api.notify_ui_ready(&changed));assert(changed==3);assert(ui_set_calls==2);
+  assert(ui_started_val==1&&ui_finished_val==1&&connections==3);
+  // 2. Calling again when both 1 -> idempotent, zero extra setValue calls.
+  assert(api.notify_ui_ready(&changed));assert(changed==0);assert(ui_set_calls==2&&connections==3);
+  // 3. Cold-boot race (started=1, finished=0) -> writes only gui.loop.finished (bitmask 2).
+  ui_finished_val=0;ui_set_calls=0;
+  assert(api.notify_ui_ready(&changed));assert(changed==2);assert(ui_set_calls==1);
+  assert(ui_finished_val==1&&connections==3);
+  // 4. Absent keys (getObjectType==0) -> returns true, changed==0, still healthy.
+  ui_started_type=0;ui_finished_type=0;ui_started_val=0;ui_finished_val=0;ui_set_calls=0;
+  assert(api.notify_ui_ready(&changed));assert(changed==0);assert(ui_set_calls==0);
+  assert(api.healthy()&&connections==3);
+  // 5. setValue non-zero error -> returns false, connections cleanly disconnected.
+  ui_started_type=1;ui_finished_type=1;ui_set_status=-5;
+  assert(!api.notify_ui_ready(&changed));assert(changed==0);assert(ui_set_calls==2);
+  assert(connections==3);
+ }
+ assert(connections==0);
+ return 0;
+}
+'''
+        fixture = (
+            SOURCE[:SOURCE.index('int main(){')]
+            .replace('extern "C" void* fake_open', ui_ready_hooks)
+            .replace('&type)', '&ui_ready_type)')
+            .replace('&integer)', '&ui_ready_integer)')
+            .replace('&set_integer)', '&ui_ready_set_integer)')
+            + ui_ready_main
+        )
+        compiler = shutil.which('c++')
+        if not compiler:
+            self.skipTest('C++ compiler required')
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'test.cpp'
+            binary = Path(directory) / 'test'
+            source.write_text(fixture)
+            result = subprocess.run([compiler, '-std=c++11', '-Wall', '-Wextra', '-Werror',
+                                     '-Wno-unused-function', '-pthread', '-I' + str(HERE),
+                                     str(source), '-ldl', '-o', str(binary)],
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            subprocess.run([str(binary)], check=True, timeout=5, capture_output=True, text=True)
+
     def run_native_calls(self, fixture):
         compiler = shutil.which('c++')
         if not compiler:

@@ -1598,6 +1598,21 @@ static int wait_ms(unsigned ms) {
     }
     source_trial_tick();
     journey_tick();
+    static bool ui_ready_notified=false;
+    static unsigned ui_ready_attempts=0;
+    static uint64_t ui_ready_retry_at=0;
+    if(!ui_ready_notified&&ui_ready_attempts<3&&now>=ui_ready_retry_at&&
+       !stopping&&native_ui&&model_service&&
+       !navigation_only&&!plex_trial&&!settings_trial&&!source_trial&&!journey_trial&&
+       session&&session->state()==NativeSession::Drawing&&application->frames.load()>0&&
+       application->focused()&&!application->cancelled()){
+        ++ui_ready_attempts;
+        int changed=0;
+        alarm(5);const bool notified=model_service->notify_ui_ready(&changed);alarm(0);
+        report_result("ui-ready-notified",notified?changed:-1);
+        if(notified)ui_ready_notified=true;
+        else ui_ready_retry_at=now+2000;
+    }
     static uint64_t next_inputs=0;
     if(!stopping&&native_ui&&model_service&&session&&session->state()==NativeSession::Drawing&&now>=next_inputs){
         next_inputs=now+1000;std::string inputs;

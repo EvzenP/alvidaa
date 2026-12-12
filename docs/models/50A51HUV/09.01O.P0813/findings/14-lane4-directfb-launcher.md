@@ -90,6 +90,32 @@ verified on `50A51HUV`:
   published `native_starter` (`"launchable": true, "runAs": "ui"`) in
   `/var/local/alvidaa/directfb/state/catalog.json`.
 
+## Operational trap: cold-boot Power key discarded until `gui.loop.finished=1`
+
+When Lane 4 (`boot.sh`) runs at cold boot from `/var/local/otaTest.sh`, the
+physical Power button (`DIKS_POWER` / `0xF00F`) on the remote can stop working
+entirely for the duration of the boot.
+
+- **Root cause (`systemserver` + `tvmain`):** `hs::appmanager::KeyEventDispatcher::isKeyDiscard(DFBInputEvent*)`
+  checks `event->key_symbol == 0xF00F` (`DIKS_POWER`) and tests
+  `ApplicationManager+0x154` (`m_uiFinished`). When `0`, it logs
+  `"UI is not ready, discard Power Key"` and discards the key before it ever
+  reaches `postHotKeyEvent` or `SystemCtrlClient::issueSwitchOff()`.
+- **How stock satisfies it:** `ApmBizValueObserver::ApmObserverUIFinished::notifyNewValue(int)`
+  sets `ApplicationManager+0x154 = 1` when `kilby.sl2.i32.system.gui.loop.finished`
+  transitions to non-zero (calling `stopAnimation(true)` if needed). Stock
+  `/opt/hisenseUI/bin/hisenseUI` sets `kilby.sl2.i32.system.gui.loop.started = 1`
+  in C++ and `kilby.sl2.i32.system.gui.loop.finished = 1` in JS (`uiLoadFinish(1)`).
+  Because `boot.sh` stops stock `hisenseUI` early on cold boot (before JS
+  finishes loading), `m_uiFinished` stayed `0` indefinitely.
+- **Fix:** `NativeModelService::notify_ui_ready()` (called once per process
+  right after `first-frame` in `native_replacement.cpp`) inspects
+  `kilby.sl2.i32.system.gui.loop.started` and
+  `kilby.sl2.i32.system.gui.loop.finished` over Model-RPC and sets any present
+  `0` key to `1`, logging `{"stage":"ui-ready-notified","result":<bitmask>}` via
+  `alvidaa-supervisor` (`result: 0` when already `1` in a warm restart, `2` or `3`
+  when written on cold boot).
+
 ## Unverified on `50A51HUV` (not yet exercised)
 
 - Native TV settings, pro sub-menus, and *"Open stock TV Settings

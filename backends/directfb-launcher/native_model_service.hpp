@@ -400,6 +400,37 @@ public:
         symbols_.invoke_action(access,request,args);disconnect_none(key,access);
         return healthy(); // Submission only, not an audible-completion claim.
     }
+    // Notify tvmain / APM (systemserver) that the replacement UI is up and has
+    // presented its first frame. On cold boot, boot.sh stops stock hisenseUI before
+    // its JS calls uiLoadFinish(1) (kilby.sl2.i32.system.gui.loop.finished = 1);
+    // until ApmObserverUIFinished sees a non-zero value, systemserver's
+    // KeyEventDispatcher::isKeyDiscard() discards DIKS_POWER (0xF00F).
+    // Best-effort / idempotent: skips keys absent on a firmware (type != 1) and
+    // skips writes for keys already non-zero. Sets *changed_mask bit 0 for
+    // gui.loop.started and bit 1 for gui.loop.finished when written.
+    bool notify_ui_ready(int* changed_mask=nullptr) {
+        std::lock_guard<std::recursive_mutex> rpc_lock(rpc_mutex_);
+        if(changed_mask)*changed_mask=0;
+        if(!healthy()||!symbols_.set_int)return false;
+        bool ok=true;
+        int changed=0;
+        const struct {const char* key;int bit;} keys[]={
+            {"kilby.sl2.i32.system.gui.loop.started",1},
+            {"kilby.sl2.i32.system.gui.loop.finished",2},
+        };
+        for(const auto& item:keys){
+            if(type_(root_,item.key)!=1)continue; // Optional on firmware lacking this key.
+            void* access=nullptr;
+            if(!attach_none(item.key,1,access)){ok=false;continue;}
+            if(integer_(access)==0){
+                if(symbols_.set_int(access,1)==0)changed|=item.bit;
+                else ok=false;
+            }
+            disconnect_none(item.key,access);
+        }
+        if(changed_mask)*changed_mask=changed;
+        return ok&&healthy();
+    }
     bool policy() {
         std::lock_guard<std::recursive_mutex> rpc_lock(rpc_mutex_);
         // Conservative subset: no PIN/consent/timeshift overrides. Not a claim

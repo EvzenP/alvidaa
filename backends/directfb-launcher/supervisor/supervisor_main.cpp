@@ -1755,6 +1755,7 @@ int run_supervisor(const CliOptions& opt) {
                                 native_drawing = false;
                             }
                         } else if ((stage == "focus-gained" || stage == "focus-lost" ||
+                                    stage == "ui-ready-notified" ||
                                     stage.compare(0, 4, "str-") == 0 ||
                                     stage.compare(0, 8, "airplay-") == 0) &&
                                    stage.size() <= 48 && ui_lifecycle_logs < kMaxUiLifecycleLogs) {
